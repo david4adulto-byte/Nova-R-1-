@@ -26,8 +26,22 @@ jobs:
         with:
           gradle-version: '8.9'
 
+      
       - name: Revisar módulos
-        run: gradle projects
+        run: |
+          echo "=== ARCHIVOS DEL PROYECTO ==="
+          find . -maxdepth 5 -type f | sort
+          echo "=== CONFIGURACION PRINCIPAL ==="
+          cat settings.gradle.kts
+          echo "=== CONFIGURACION DE APP ==="
+          if [ -f app/build.gradle.kts ]; then
+            cat app/build.gradle.kts
+          else
+            echo "NO SE ENCONTRO app/build.gradle.kts"
+          fi
+          echo "=== MODULOS DETECTADOS ==="
+          gradle projects
+
 
       - name: Compilar NOVA
         run: gradle assembleDebug
