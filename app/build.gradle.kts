@@ -8,7 +8,7 @@ android {
     compileSdk = 35
 
     defaultConfig {
-        applicationId = "com.nova.r1"
+       applicationId = "com.nova.r1.next"
         minSdk = 26
         targetSdk = 35
         versionCode = 1
