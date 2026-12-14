@@ -11,7 +11,6 @@ import android.graphics.drawable.GradientDrawable
 import android.speech.tts.TextToSpeech
 import java.util.Locale
 import kotlin.math.sin
-import kotlin.math.cos
 
 class MainActivity : Activity(), TextToSpeech.OnInitListener {
     private var tts: TextToSpeech? = null
@@ -24,7 +23,6 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         window.statusBarColor = Color.rgb(8, 9, 20)
         window.navigationBarColor = Color.rgb(8, 9, 20)
         window.decorView.systemUiVisibility = 0
-
         tts = TextToSpeech(this, this)
 
         val root = LinearLayout(this).apply {
@@ -100,7 +98,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             setTextColor(Color.WHITE)
         }
         speechText = TextView(this).apply {
-            text = "Toca un control para interactuar conmigo."
+            text = "Me moveré por mi cuenta. ¡Tócame para interactuar!"
             textSize = 12f
             setTextColor(Color.rgb(167, 162, 194))
             setPadding(0, dp(4), 0, 0)
@@ -112,18 +110,30 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         })
 
         val row1 = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        row1.addView(actionButton("✦  HABLAR", true) { say("¡Hola! Soy NOVA. Estoy aquí contigo.") }, weightParams())
-        row1.addView(actionButton("CAMINAR", false) { setMode("Caminando", "Voy a dar una vuelta.", NovaRobotView.Mode.WALK) }, weightParams())
-        root.addView(row1, LinearLayout.LayoutParams(-1, dp(50)).apply { bottomMargin = dp(8) })
+        row1.addView(actionButton("✦  HABLAR", true) {
+            say("¡Hola! Soy NOVA. Estoy aquí contigo.")
+        }, weightParams())
+        row1.addView(actionButton("CAMINAR", false) {
+            setMode("Caminando", "Voy a dar una vuelta.", NovaRobotView.Mode.WALK)
+        }, weightParams())
+        root.addView(row1, LinearLayout.LayoutParams(-1, dp(50)).apply {
+            bottomMargin = dp(8)
+        })
 
         val row2 = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        row2.addView(actionButton("BAILAR", false) { setMode("¡A bailar!", "Mira mis movimientos.", NovaRobotView.Mode.DANCE) }, weightParams())
-        row2.addView(actionButton("SALUDAR", false) { setMode("Te saludo", "¡Qué gusto verte!", NovaRobotView.Mode.HELLO) }, weightParams())
-        row2.addView(actionButton("DORMIR", false) { setMode("Modo descanso", "Zzz... descansaré un momento.", NovaRobotView.Mode.SLEEP) }, weightParams())
+        row2.addView(actionButton("BAILAR", false) {
+            setMode("¡A bailar!", "Mira mis movimientos.", NovaRobotView.Mode.DANCE)
+        }, weightParams())
+        row2.addView(actionButton("SALUDAR", false) {
+            setMode("Te saludo", "¡Qué gusto verte!", NovaRobotView.Mode.HELLO)
+        }, weightParams())
+        row2.addView(actionButton("DORMIR", false) {
+            setMode("Modo descanso", "Zzz... descansaré un momento.", NovaRobotView.Mode.SLEEP)
+        }, weightParams())
         root.addView(row2, LinearLayout.LayoutParams(-1, dp(50)))
 
         val footer = TextView(this).apply {
-            text = "PROTOTIPO INTERACTIVO  •  VERSIÓN 2"
+            text = "NOVA R-1  •  MOVIMIENTO AUTÓNOMO"
             textSize = 9f
             letterSpacing = 0.12f
             gravity = Gravity.CENTER
@@ -131,7 +141,6 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             setPadding(0, dp(10), 0, 0)
         }
         root.addView(footer, LinearLayout.LayoutParams(-1, dp(24)))
-
         setContentView(root)
     }
 
@@ -142,7 +151,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     }
 
     private fun say(message: String) {
-        setMode("NOVA te escucha", message, NovaRobotView.Mode.HAPPY)
+        setMode("NOVA te habla", message, NovaRobotView.Mode.HAPPY)
         tts?.speak(message, TextToSpeech.QUEUE_FLUSH, null, "nova_greeting")
     }
 
@@ -176,7 +185,17 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
 
     override fun onInit(status: Int) {
-        if (status == TextToSpeech.SUCCESS) tts?.language = Locale("es", "MX")
+        if (status == TextToSpeech.SUCCESS) {
+            val result = tts?.setLanguage(Locale("es", "MX"))
+            if (result == TextToSpeech.LANG_MISSING_DATA ||
+                result == TextToSpeech.LANG_NOT_SUPPORTED) {
+                statusTextOrNull("La voz en español no está disponible en este teléfono.")
+            }
+        }
+    }
+
+    private fun statusTextOrNull(message: String) {
+        if (::speechText.isInitialized) speechText.text = message
     }
 
     override fun onDestroy() {
@@ -188,22 +207,42 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
 
 class NovaRobotView(context: android.content.Context) : View(context) {
     enum class Mode { IDLE, WALK, DANCE, HELLO, SLEEP, HAPPY }
+
     private var mode = Mode.IDLE
     private val p = Paint(Paint.ANTI_ALIAS_FLAG)
     private val glow = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val facePath = Path()
-    private var start = System.currentTimeMillis()
-    private var blinkUntil = 0L
+    private var modeStart = System.currentTimeMillis()
+    private var manualUntil = 0L
+    private var lastFrame = 0L
+    private var positionX = 0f
+    private var direction = 1f
 
     init {
         isClickable = true
         setLayerType(View.LAYER_TYPE_SOFTWARE, null)
     }
 
+    // Los botones y los toques toman el control unos segundos.
+    // Después NOVA vuelve automáticamente a su rutina.
     fun setMode(next: Mode) {
         mode = next
-        start = System.currentTimeMillis()
+        modeStart = System.currentTimeMillis()
+        manualUntil = modeStart + 5000L
         invalidate()
+    }
+
+    private fun updateAutonomousMode(now: Long) {
+        if (now < manualUntil) return
+
+        val cycle = ((now / 1000L) % 26L).toInt()
+        mode = when (cycle) {
+            in 0..7 -> Mode.WALK
+            in 8..10 -> Mode.IDLE
+            in 11..13 -> Mode.HELLO
+            in 14..19 -> Mode.WALK
+            in 20..22 -> Mode.DANCE
+            else -> Mode.IDLE
+        }
     }
 
     private fun paint(color: Int, style: Paint.Style = Paint.Style.FILL, width: Float = 1f): Paint {
@@ -220,17 +259,49 @@ class NovaRobotView(context: android.content.Context) : View(context) {
         super.onDraw(canvas)
         val w = width.toFloat()
         val h = height.toFloat()
-        if (w <= 0 || h <= 0) return
-        val t = (System.currentTimeMillis() - start) / 1000f
+        if (w <= 0f || h <= 0f) return
+
+        val now = System.currentTimeMillis()
+        val dt = if (lastFrame == 0L) 0.032f
+            else ((now - lastFrame) / 1000f).coerceIn(0f, 0.05f)
+        lastFrame = now
+        updateAutonomousMode(now)
+
+        val t = (now - modeStart) / 1000f
         val cx = w / 2f
         val scale = (w / 360f).coerceAtMost(h / 500f).coerceAtLeast(0.55f)
+
+        // Mantiene al robot dentro de los límites del panel.
+        val limit = (w / 2f - 122f * scale).coerceAtLeast(0f)
+        if (mode == Mode.WALK && now >= manualUntil) {
+            positionX += direction * 72f * dt
+            if (positionX > limit) {
+                positionX = limit
+                direction = -1f
+            } else if (positionX < -limit) {
+                positionX = -limit
+                direction = 1f
+            }
+        } else if (mode == Mode.WALK) {
+            positionX += direction * 72f * dt
+            if (positionX > limit) {
+                positionX = limit
+                direction = -1f
+            } else if (positionX < -limit) {
+                positionX = -limit
+                direction = 1f
+            }
+        }
+
         canvas.save()
-        canvas.translate(cx, h * 0.53f)
+        canvas.translate(cx + positionX, h * 0.53f)
         canvas.scale(scale, scale)
 
-        // Soft ambient halo and floor
-        glow.shader = RadialGradient(0f, -15f, 190f,
-            intArrayOf(0x553F35B9, 0x223B2A91, 0x003B2A91), null, Shader.TileMode.CLAMP)
+        glow.shader = RadialGradient(
+            0f, -15f, 190f,
+            intArrayOf(0x553F35B9, 0x223B2A91, 0x003B2A91),
+            null, Shader.TileMode.CLAMP
+        )
         canvas.drawCircle(0f, -20f, 190f, glow)
         glow.shader = null
         p.color = 0x553C2B91
@@ -248,13 +319,13 @@ class NovaRobotView(context: android.content.Context) : View(context) {
             Mode.HELLO -> sin(t * 5f) * 5f
             else -> sin(t * 2.2f) * 4f
         }
-        val travel = if (mode == Mode.WALK) sin(t * 1.8f) * 34f else 0f
         val danceTilt = if (mode == Mode.DANCE) sin(t * 4.5f) * 8f else 0f
-        canvas.translate(travel, bob)
+        canvas.translate(0f, bob)
         canvas.rotate(danceTilt)
 
-        // Antenna
-        p.shader = LinearGradient(-5f, -180f, 8f, -145f, Color.rgb(128, 111, 255), Color.rgb(55, 208, 255), Shader.TileMode.CLAMP)
+        // Antena
+        p.shader = LinearGradient(-5f, -180f, 8f, -145f,
+            Color.rgb(128, 111, 255), Color.rgb(55, 208, 255), Shader.TileMode.CLAMP)
         canvas.drawRoundRect(RectF(-4f, -178f, 4f, -148f), 4f, 4f, p)
         p.shader = null
         glow.color = 0x885F9CFF.toInt()
@@ -262,7 +333,7 @@ class NovaRobotView(context: android.content.Context) : View(context) {
         p.color = Color.rgb(113, 223, 255)
         canvas.drawCircle(0f, -182f, 5f, p)
 
-        // Side ear pieces
+        // Auriculares laterales
         val shell = LinearGradient(-95f, -125f, 95f, 100f,
             intArrayOf(Color.rgb(250, 252, 255), Color.rgb(155, 165, 193), Color.rgb(65, 73, 103)),
             floatArrayOf(0f, 0.48f, 1f), Shader.TileMode.CLAMP)
@@ -277,7 +348,7 @@ class NovaRobotView(context: android.content.Context) : View(context) {
         canvas.drawCircle(-93f, -55f, 5f, p)
         canvas.drawCircle(93f, -55f, 5f, p)
 
-        // Body
+        // Cuerpo
         p.shader = LinearGradient(-70f, 35f, 70f, 180f,
             intArrayOf(Color.rgb(247, 249, 255), Color.rgb(174, 184, 211), Color.rgb(76, 87, 121)),
             null, Shader.TileMode.CLAMP)
@@ -292,17 +363,17 @@ class NovaRobotView(context: android.content.Context) : View(context) {
         p.color = Color.rgb(218, 226, 255)
         canvas.drawRoundRect(RectF(-22f, 143f, 22f, 149f), 3f, 3f, p)
 
-        // Arms, moving during dance and hello
+        // Brazos
         val armSwing = when (mode) {
             Mode.DANCE -> sin(t * 8f) * 38f
             Mode.WALK -> sin(t * 9f) * 30f
             else -> 0f
         }
-        val helloLift = 0f
         p.shader = LinearGradient(-90f, 0f, 90f, 120f,
-            intArrayOf(Color.rgb(242, 246, 255), Color.rgb(111, 124, 164)), null, Shader.TileMode.CLAMP)
+            intArrayOf(Color.rgb(242, 246, 255), Color.rgb(111, 124, 164)),
+            null, Shader.TileMode.CLAMP)
         canvas.save()
-        canvas.rotate(-armSwing + helloLift, -62f, 48f)
+        canvas.rotate(-armSwing, -62f, 48f)
         canvas.drawRoundRect(RectF(-91f, 36f, -59f, 118f), 16f, 16f, p)
         canvas.drawCircle(-75f, 119f, 17f, p)
         canvas.restore()
@@ -313,14 +384,15 @@ class NovaRobotView(context: android.content.Context) : View(context) {
         canvas.restore()
         p.shader = null
 
-        // Legs
+        // Piernas
         val step = when (mode) {
             Mode.WALK -> sin(t * 9f) * 28f
             Mode.DANCE -> sin(t * 10f) * 24f
             else -> 0f
         }
         p.shader = LinearGradient(-40f, 145f, 40f, 215f,
-            intArrayOf(Color.rgb(222, 229, 247), Color.rgb(87, 99, 139)), null, Shader.TileMode.CLAMP)
+            intArrayOf(Color.rgb(222, 229, 247), Color.rgb(87, 99, 139)),
+            null, Shader.TileMode.CLAMP)
         canvas.save()
         canvas.rotate(step, -30f, 165f)
         canvas.drawRoundRect(RectF(-48f, 154f, -14f, 205f), 14f, 14f, p)
@@ -333,7 +405,7 @@ class NovaRobotView(context: android.content.Context) : View(context) {
         canvas.restore()
         p.shader = null
 
-        // Head shell with glossy gradient
+        // Cabeza
         p.shader = LinearGradient(-100f, -155f, 95f, 45f,
             intArrayOf(Color.rgb(255, 255, 255), Color.rgb(205, 214, 235), Color.rgb(104, 119, 157)),
             floatArrayOf(0f, 0.45f, 1f), Shader.TileMode.CLAMP)
@@ -342,7 +414,7 @@ class NovaRobotView(context: android.content.Context) : View(context) {
         p.color = Color.rgb(45, 51, 77)
         canvas.drawRoundRect(RectF(-91f, -147f, 91f, 36f), 47f, 47f, p)
 
-        // Glossy dark face glass
+        // Cristal oscuro de la cara
         p.shader = LinearGradient(-75f, -135f, 75f, 35f,
             intArrayOf(Color.rgb(10, 16, 37), Color.rgb(5, 8, 23), Color.rgb(17, 18, 49)),
             null, Shader.TileMode.CLAMP)
@@ -354,11 +426,11 @@ class NovaRobotView(context: android.content.Context) : View(context) {
         canvas.drawArc(RectF(-68f, -130f, 55f, -65f), 195f, 105f, false, p)
         p.style = Paint.Style.FILL
 
-        // Eyes
+        // Ojos
         val sleeping = mode == Mode.SLEEP
-        val blink = System.currentTimeMillis() % 4300L < 150L
-        val eyeH = if (sleeping || blink) 3f else 25f + if (mode == Mode.HAPPY) 5f else 0f
+        val blink = now % 4300L < 150L
         val eyeY = -57f
+        val eyeH = if (sleeping || blink) 3f else 25f + if (mode == Mode.HAPPY) 5f else 0f
         glow.color = 0xAA31CFFF.toInt()
         if (!sleeping && !blink) {
             canvas.drawOval(RectF(-58f, eyeY - eyeH - 8f, -8f, eyeY + eyeH + 8f), glow)
@@ -385,27 +457,25 @@ class NovaRobotView(context: android.content.Context) : View(context) {
         }
         p.shader = null
 
-        // Mouth expression
+        // Boca
         p.color = Color.rgb(69, 211, 255)
         p.strokeWidth = 3f
         p.style = Paint.Style.STROKE
         val mouth = Path()
         if (mode == Mode.HAPPY || mode == Mode.HELLO) {
-            mouth.moveTo(-17f, -20f); mouth.quadTo(0f, -5f, 17f, -20f)
+            mouth.moveTo(-17f, -20f)
+            mouth.quadTo(0f, -5f, 17f, -20f)
         } else if (mode == Mode.SLEEP) {
-            mouth.moveTo(-7f, -18f); mouth.lineTo(7f, -18f)
+            mouth.moveTo(-7f, -18f)
+            mouth.lineTo(7f, -18f)
         } else {
-            mouth.moveTo(-11f, -18f); mouth.quadTo(0f, -14f, 11f, -18f)
+            mouth.moveTo(-11f, -18f)
+            mouth.quadTo(0f, -14f, 11f, -18f)
         }
         canvas.drawPath(mouth, p)
         p.style = Paint.Style.FILL
 
-        // Tiny face highlights
-        p.color = 0x44FFFFFF
-        canvas.drawCircle(-65f, -112f, 4f, p)
-        canvas.drawCircle(62f, -96f, 2f, p)
-
-        // Raised waving arm, drawn in front so it remains visible.
+        // Brazo que saluda
         if (mode == Mode.HELLO) {
             val wave = sin(t * 11f) * 24f
             canvas.save()
@@ -427,6 +497,7 @@ class NovaRobotView(context: android.content.Context) : View(context) {
             canvas.drawText("Z", 62f, -112f - sin(t * 2f) * 5f, p)
             canvas.drawText("z", 80f, -137f - sin(t * 2f) * 5f, p)
         }
+
         canvas.restore()
         postInvalidateDelayed(32)
     }
