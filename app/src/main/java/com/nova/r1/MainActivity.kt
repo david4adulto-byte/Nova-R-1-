@@ -4,292 +4,409 @@ import android.app.Activity
 import android.os.Bundle
 import android.graphics.*
 import android.view.Gravity
-import android.view.MotionEvent
 import android.view.View
-import android.widget.Button
-import android.widget.LinearLayout
-import android.widget.TextView
+import android.view.MotionEvent
+import android.widget.*
+import android.graphics.drawable.GradientDrawable
 import android.speech.tts.TextToSpeech
 import java.util.Locale
 import kotlin.math.sin
+import kotlin.math.cos
 
 class MainActivity : Activity(), TextToSpeech.OnInitListener {
-
-    private var voice: TextToSpeech? = null
-    private lateinit var status: TextView
+    private var tts: TextToSpeech? = null
     private lateinit var robot: NovaRobotView
+    private lateinit var statusText: TextView
+    private lateinit var speechText: TextView
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        voice = TextToSpeech(this, this)
+        window.statusBarColor = Color.rgb(8, 9, 20)
+        window.navigationBarColor = Color.rgb(8, 9, 20)
+        window.decorView.systemUiVisibility = 0
+
+        tts = TextToSpeech(this, this)
 
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER
-            setPadding(18, 18, 18, 18)
-            setBackgroundColor(Color.rgb(5, 9, 25))
+            setPadding(dp(18), dp(12), dp(18), dp(12))
+            background = GradientDrawable(
+                GradientDrawable.Orientation.TL_BR,
+                intArrayOf(Color.rgb(8, 9, 20), Color.rgb(18, 13, 39), Color.rgb(8, 10, 23))
+            )
         }
 
-        val title = TextView(this).apply {
-            text = "NOVA R-1"
-            textSize = 29f
-            setTextColor(Color.CYAN)
-            gravity = Gravity.CENTER
-            typeface = Typeface.DEFAULT_BOLD
+        val header = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
         }
-
-        status = TextView(this).apply {
-            text = "¡Hola! Soy NOVA. Tócame para interactuar."
-            textSize = 16f
+        val brand = TextView(this).apply {
+            text = "NOVA  R-1"
+            textSize = 22f
             setTextColor(Color.WHITE)
+            typeface = Typeface.create("sans-serif-black", Typeface.BOLD)
+            letterSpacing = 0.10f
+        }
+        val online = TextView(this).apply {
+            text = "  ● EN LÍNEA"
+            textSize = 10f
+            setTextColor(Color.rgb(91, 239, 208))
+            letterSpacing = 0.08f
+        }
+        header.addView(brand)
+        header.addView(online)
+        root.addView(header, LinearLayout.LayoutParams(-1, dp(42)))
+
+        val subtitle = TextView(this).apply {
+            text = "TU COMPAÑERO DIGITAL"
+            textSize = 10f
+            letterSpacing = 0.18f
+            setTextColor(Color.rgb(145, 139, 180))
+        }
+        root.addView(subtitle, LinearLayout.LayoutParams(-1, dp(22)))
+
+        val hero = FrameLayout(this).apply {
+            background = rounded(Color.rgb(17, 17, 37), 28, Color.rgb(68, 53, 112), 1)
+            clipToPadding = false
+            clipChildren = false
+        }
+        robot = NovaRobotView(this)
+        hero.addView(robot, FrameLayout.LayoutParams(-1, -1))
+        val tag = TextView(this).apply {
+            text = "NOVA"
+            textSize = 10f
+            letterSpacing = 0.22f
+            setTextColor(Color.rgb(180, 166, 255))
+            setPadding(dp(12), dp(7), dp(12), dp(7))
+            background = rounded(Color.rgb(35, 29, 68), 30, Color.rgb(105, 83, 190), 1)
+        }
+        val tagParams = FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.CENTER_HORIZONTAL)
+        tagParams.topMargin = dp(12)
+        hero.addView(tag, tagParams)
+        root.addView(hero, LinearLayout.LayoutParams(-1, 0, 1f).apply {
+            topMargin = dp(12)
+            bottomMargin = dp(12)
+        })
+
+        val statusCard = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(16), dp(12), dp(16), dp(12))
+            background = rounded(Color.rgb(21, 20, 43), 20, Color.rgb(55, 48, 91), 1)
+        }
+        statusText = TextView(this).apply {
+            text = "NOVA está despierto"
+            textSize = 14f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(Color.WHITE)
+        }
+        speechText = TextView(this).apply {
+            text = "Toca un control para interactuar conmigo."
+            textSize = 12f
+            setTextColor(Color.rgb(167, 162, 194))
+            setPadding(0, dp(4), 0, 0)
+        }
+        statusCard.addView(statusText)
+        statusCard.addView(speechText)
+        root.addView(statusCard, LinearLayout.LayoutParams(-1, -2).apply {
+            bottomMargin = dp(12)
+        })
+
+        val row1 = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        row1.addView(actionButton("✦  HABLAR", true) { say("¡Hola! Soy NOVA. Estoy aquí contigo.") }, weightParams())
+        row1.addView(actionButton("CAMINAR", false) { setMode("Caminando", "Voy a dar una vuelta.", NovaRobotView.Mode.WALK) }, weightParams())
+        root.addView(row1, LinearLayout.LayoutParams(-1, dp(50)).apply { bottomMargin = dp(8) })
+
+        val row2 = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        row2.addView(actionButton("BAILAR", false) { setMode("¡A bailar!", "Mira mis movimientos.", NovaRobotView.Mode.DANCE) }, weightParams())
+        row2.addView(actionButton("SALUDAR", false) { setMode("Te saludo", "¡Qué gusto verte!", NovaRobotView.Mode.HELLO) }, weightParams())
+        row2.addView(actionButton("DORMIR", false) { setMode("Modo descanso", "Zzz... descansaré un momento.", NovaRobotView.Mode.SLEEP) }, weightParams())
+        root.addView(row2, LinearLayout.LayoutParams(-1, dp(50)))
+
+        val footer = TextView(this).apply {
+            text = "PROTOTIPO INTERACTIVO  •  VERSIÓN 2"
+            textSize = 9f
+            letterSpacing = 0.12f
             gravity = Gravity.CENTER
-            setPadding(8, 10, 8, 10)
+            setTextColor(Color.rgb(104, 99, 139))
+            setPadding(0, dp(10), 0, 0)
         }
+        root.addView(footer, LinearLayout.LayoutParams(-1, dp(24)))
 
-        robot = NovaRobotView(this) { action ->
-            when (action) {
-                "tap" -> say("¡Hola! Me gusta que interactúes conmigo.")
-                else -> Unit
-            }
-        }
-
-        val actions = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER
-        }
-
-        fun makeButton(label: String, action: String): Button {
-            return Button(this).apply {
-                text = label
-                isAllCaps = false
-                setOnClickListener { runAction(action) }
-            }
-        }
-
-        val row1 = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER
-        }
-        row1.addView(makeButton("Hablar", "talk"))
-        row1.addView(makeButton("Bailar", "dance"))
-        row1.addView(makeButton("Caminar", "walk"))
-
-        val row2 = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER
-        }
-        row2.addView(makeButton("Dormir", "sleep"))
-        row2.addView(makeButton("Emoción", "happy"))
-        row2.addView(makeButton("Saludar", "hello"))
-
-        root.addView(title)
-        root.addView(status)
-        root.addView(robot, LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f
-        ))
-        root.addView(row1)
-        root.addView(row2)
         setContentView(root)
     }
 
-    override fun onInit(result: Int) {
-        if (result == TextToSpeech.SUCCESS) {
-            voice?.language = Locale("es", "MX")
-        }
+    private fun setMode(title: String, message: String, mode: NovaRobotView.Mode) {
+        statusText.text = title
+        speechText.text = message
+        robot.setMode(mode)
     }
 
     private fun say(message: String) {
-        status.text = message
-        voice?.speak(message, TextToSpeech.QUEUE_FLUSH, null, "nova_voice")
+        setMode("NOVA te escucha", message, NovaRobotView.Mode.HAPPY)
+        tts?.speak(message, TextToSpeech.QUEUE_FLUSH, null, "nova_greeting")
     }
 
-    private fun runAction(action: String) {
-        when (action) {
-            "talk" -> say("Estoy aquí contigo. ¿Qué te gustaría hacer?")
-            "dance" -> {
-                robot.setMode(NovaRobotView.Mode.DANCE)
-                say("¡Vamos a bailar!")
-            }
-            "walk" -> {
-                robot.setMode(NovaRobotView.Mode.WALK)
-                say("¡Voy a dar un paseo!")
-            }
-            "sleep" -> {
-                robot.setMode(NovaRobotView.Mode.SLEEP)
-                say("Zzz... voy a descansar un ratito.")
-            }
-            "happy" -> {
-                robot.setMode(NovaRobotView.Mode.HAPPY)
-                say("¡Estoy muy feliz!")
-            }
-            "hello" -> {
-                robot.setMode(NovaRobotView.Mode.HELLO)
-                say("¡Hola! Soy NOVA R uno.")
-            }
+    private fun actionButton(label: String, primary: Boolean, action: () -> Unit): TextView {
+        return TextView(this).apply {
+            text = label
+            gravity = Gravity.CENTER
+            textSize = 10f
+            letterSpacing = 0.04f
+            typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
+            setTextColor(Color.WHITE)
+            background = if (primary)
+                rounded(Color.rgb(103, 75, 220), 16, Color.rgb(158, 133, 255), 1)
+            else
+                rounded(Color.rgb(31, 29, 57), 16, Color.rgb(75, 67, 116), 1)
+            setOnClickListener { action() }
         }
     }
 
+    private fun weightParams() = LinearLayout.LayoutParams(0, -1, 1f).apply {
+        marginEnd = dp(7)
+    }
+
+    private fun rounded(fill: Int, radius: Int, stroke: Int, strokeWidth: Int): GradientDrawable =
+        GradientDrawable().apply {
+            setColor(fill)
+            cornerRadius = dp(radius).toFloat()
+            setStroke(dp(strokeWidth), stroke)
+        }
+
+    private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
+
+    override fun onInit(status: Int) {
+        if (status == TextToSpeech.SUCCESS) tts?.language = Locale("es", "MX")
+    }
+
     override fun onDestroy() {
-        voice?.stop()
-        voice?.shutdown()
+        tts?.stop()
+        tts?.shutdown()
         super.onDestroy()
     }
 }
 
-private class NovaRobotView(
-    context: android.content.Context,
-    private val onAction: (String) -> Unit
-) : View(context) {
-
-    enum class Mode { IDLE, DANCE, WALK, SLEEP, HAPPY, HELLO }
-
-    private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+class NovaRobotView(context: android.content.Context) : View(context) {
+    enum class Mode { IDLE, WALK, DANCE, HELLO, SLEEP, HAPPY }
     private var mode = Mode.IDLE
-    private var startTime = System.currentTimeMillis()
-    private var lastTap = 0L
+    private val p = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val glow = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val facePath = Path()
+    private var start = System.currentTimeMillis()
+    private var blinkUntil = 0L
 
     init {
+        isClickable = true
         setLayerType(View.LAYER_TYPE_SOFTWARE, null)
     }
 
-    fun setMode(newMode: Mode) {
-        mode = newMode
-        startTime = System.currentTimeMillis()
+    fun setMode(next: Mode) {
+        mode = next
+        start = System.currentTimeMillis()
         invalidate()
+    }
+
+    private fun paint(color: Int, style: Paint.Style = Paint.Style.FILL, width: Float = 1f): Paint {
+        return Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            this.color = color
+            this.style = style
+            strokeWidth = width
+            strokeCap = Paint.Cap.ROUND
+            strokeJoin = Paint.Join.ROUND
+        }
     }
 
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
         val w = width.toFloat()
         val h = height.toFloat()
-        val t = (System.currentTimeMillis() - startTime) / 1000f
+        if (w <= 0 || h <= 0) return
+        val t = (System.currentTimeMillis() - start) / 1000f
         val cx = w / 2f
-        val baseY = h * 0.80f
-        val bob = when (mode) {
-            Mode.DANCE -> sin(t * 9f) * 18f
-            Mode.WALK -> sin(t * 8f) * 9f
-            Mode.SLEEP -> sin(t * 2f) * 3f
-            else -> sin(t * 2.4f) * 6f
-        }
-        val sway = when (mode) {
-            Mode.DANCE -> sin(t * 5f) * 22f
-            Mode.WALK -> sin(t * 8f) * 10f
-            else -> 0f
-        }
-
-        // Soft floor glow
-        paint.color = Color.argb(70, 0, 210, 255)
-        canvas.drawOval(cx - 125f, baseY + 18f, cx + 125f, baseY + 55f, paint)
-
+        val scale = (w / 360f).coerceAtMost(h / 500f).coerceAtLeast(0.55f)
         canvas.save()
-        canvas.translate(sway, bob)
+        canvas.translate(cx, h * 0.53f)
+        canvas.scale(scale, scale)
 
-        val headY = h * 0.25f
-        val headW = w * 0.54f
-        val headH = h * 0.31f
+        // Soft ambient halo and floor
+        glow.shader = RadialGradient(0f, -15f, 190f,
+            intArrayOf(0x553F35B9, 0x223B2A91, 0x003B2A91), null, Shader.TileMode.CLAMP)
+        canvas.drawCircle(0f, -20f, 190f, glow)
+        glow.shader = null
+        p.color = 0x553C2B91
+        canvas.drawOval(RectF(-100f, 190f, 100f, 218f), p)
+        p.color = 0x333F9FFF
+        p.style = Paint.Style.STROKE
+        p.strokeWidth = 2f
+        canvas.drawOval(RectF(-82f, 196f, 82f, 210f), p)
+        p.style = Paint.Style.FILL
+
+        val bob = when (mode) {
+            Mode.SLEEP -> sin(t * 1.2f) * 2f
+            Mode.DANCE -> sin(t * 8f) * 12f
+            Mode.WALK -> sin(t * 9f) * 7f
+            else -> sin(t * 2.2f) * 3f
+        }
+        canvas.translate(0f, bob)
+
+        // Antenna
+        p.shader = LinearGradient(-5f, -180f, 8f, -145f, Color.rgb(128, 111, 255), Color.rgb(55, 208, 255), Shader.TileMode.CLAMP)
+        canvas.drawRoundRect(RectF(-4f, -178f, 4f, -148f), 4f, 4f, p)
+        p.shader = null
+        glow.color = 0x885F9CFF
+        canvas.drawCircle(0f, -182f, 12f, glow)
+        p.color = Color.rgb(113, 223, 255)
+        canvas.drawCircle(0f, -182f, 5f, p)
+
+        // Side ear pieces
+        val shell = LinearGradient(-95f, -125f, 95f, 100f,
+            intArrayOf(Color.rgb(250, 252, 255), Color.rgb(155, 165, 193), Color.rgb(65, 73, 103)),
+            floatArrayOf(0f, 0.48f, 1f), Shader.TileMode.CLAMP)
+        p.shader = shell
+        canvas.drawRoundRect(RectF(-112f, -100f, -75f, -8f), 18f, 18f, p)
+        canvas.drawRoundRect(RectF(75f, -100f, 112f, -8f), 18f, 18f, p)
+        p.shader = null
+        p.color = Color.rgb(74, 83, 121)
+        canvas.drawRoundRect(RectF(-105f, -88f, -81f, -20f), 12f, 12f, p)
+        canvas.drawRoundRect(RectF(81f, -88f, 105f, -20f), 12f, 12f, p)
+        p.color = Color.rgb(118, 104, 255)
+        canvas.drawCircle(-93f, -55f, 5f, p)
+        canvas.drawCircle(93f, -55f, 5f, p)
+
+        // Body
+        p.shader = LinearGradient(-70f, 35f, 70f, 180f,
+            intArrayOf(Color.rgb(247, 249, 255), Color.rgb(174, 184, 211), Color.rgb(76, 87, 121)),
+            null, Shader.TileMode.CLAMP)
+        canvas.drawRoundRect(RectF(-66f, 28f, 66f, 174f), 38f, 38f, p)
+        p.shader = null
+        p.color = Color.rgb(37, 43, 69)
+        canvas.drawRoundRect(RectF(-37f, 60f, 37f, 126f), 17f, 17f, p)
+        p.color = Color.rgb(90, 226, 255)
+        canvas.drawCircle(0f, 91f, 8f, p)
+        p.color = 0x885AE2FF
+        canvas.drawCircle(0f, 91f, 15f, p)
+        p.color = Color.rgb(218, 226, 255)
+        canvas.drawRoundRect(RectF(-22f, 143f, 22f, 149f), 3f, 3f, p)
+
+        // Arms, moving during dance and hello
+        val armSwing = if (mode == Mode.DANCE || mode == Mode.WALK) sin(t * 8f) * 22f else 0f
+        val helloLift = if (mode == Mode.HELLO) -35f else 0f
+        p.shader = LinearGradient(-90f, 0f, 90f, 120f,
+            intArrayOf(Color.rgb(242, 246, 255), Color.rgb(111, 124, 164)), null, Shader.TileMode.CLAMP)
+        canvas.save()
+        canvas.rotate(-armSwing + helloLift, -62f, 48f)
+        canvas.drawRoundRect(RectF(-91f, 36f, -59f, 118f), 16f, 16f, p)
+        canvas.drawCircle(-75f, 119f, 17f, p)
+        canvas.restore()
+        canvas.save()
+        canvas.rotate(armSwing - helloLift, 62f, 48f)
+        canvas.drawRoundRect(RectF(59f, 36f, 91f, 118f), 16f, 16f, p)
+        canvas.drawCircle(75f, 119f, 17f, p)
+        canvas.restore()
+        p.shader = null
 
         // Legs
-        paint.color = Color.rgb(185, 205, 225)
-        canvas.drawRoundRect(cx - 58f, baseY - 85f, cx - 12f, baseY + 15f, 18f, 18f, paint)
-        canvas.drawRoundRect(cx + 12f, baseY - 85f, cx + 58f, baseY + 15f, 18f, 18f, paint)
-        paint.color = Color.rgb(15, 25, 45)
-        canvas.drawRoundRect(cx - 72f, baseY - 12f, cx - 4f, baseY + 28f, 18f, 18f, paint)
-        canvas.drawRoundRect(cx + 4f, baseY - 12f, cx + 72f, baseY + 28f, 18f, 18f, paint)
-        paint.color = Color.CYAN
-        canvas.drawRoundRect(cx - 58f, baseY + 2f, cx - 20f, baseY + 8f, 3f, 3f, paint)
-        canvas.drawRoundRect(cx + 20f, baseY + 2f, cx + 58f, baseY + 8f, 3f, 3f, paint)
+        val step = if (mode == Mode.WALK || mode == Mode.DANCE) sin(t * 9f) * 13f else 0f
+        p.shader = LinearGradient(-40f, 145f, 40f, 215f,
+            intArrayOf(Color.rgb(222, 229, 247), Color.rgb(87, 99, 139)), null, Shader.TileMode.CLAMP)
+        canvas.save()
+        canvas.rotate(step, -30f, 165f)
+        canvas.drawRoundRect(RectF(-48f, 154f, -14f, 205f), 14f, 14f, p)
+        canvas.drawRoundRect(RectF(-57f, 192f, -8f, 218f), 13f, 13f, p)
+        canvas.restore()
+        canvas.save()
+        canvas.rotate(-step, 30f, 165f)
+        canvas.drawRoundRect(RectF(14f, 154f, 48f, 205f), 14f, 14f, p)
+        canvas.drawRoundRect(RectF(8f, 192f, 57f, 218f), 13f, 13f, p)
+        canvas.restore()
+        p.shader = null
 
-        // Arms
-        paint.color = Color.rgb(165, 190, 215)
-        canvas.drawRoundRect(cx - 115f, h * 0.52f, cx - 76f, h * 0.72f, 18f, 18f, paint)
-        canvas.drawRoundRect(cx + 76f, h * 0.52f, cx + 115f, h * 0.72f, 18f, 18f, paint)
-        paint.color = Color.rgb(20, 30, 50)
-        canvas.drawCircle(cx - 96f, h * 0.72f, 23f, paint)
-        canvas.drawCircle(cx + 96f, h * 0.72f, 23f, paint)
+        // Head shell with glossy gradient
+        p.shader = LinearGradient(-100f, -155f, 95f, 45f,
+            intArrayOf(Color.rgb(255, 255, 255), Color.rgb(205, 214, 235), Color.rgb(104, 119, 157)),
+            floatArrayOf(0f, 0.45f, 1f), Shader.TileMode.CLAMP)
+        canvas.drawRoundRect(RectF(-102f, -158f, 102f, 48f), 55f, 55f, p)
+        p.shader = null
+        p.color = Color.rgb(45, 51, 77)
+        canvas.drawRoundRect(RectF(-91f, -147f, 91f, 36f), 47f, 47f, p)
 
-        // Torso
-        paint.color = Color.rgb(205, 220, 235)
-        canvas.drawRoundRect(cx - 88f, h * 0.49f, cx + 88f, baseY - 55f, 35f, 35f, paint)
-        paint.color = Color.rgb(20, 35, 60)
-        canvas.drawRoundRect(cx - 42f, h * 0.53f, cx + 42f, h * 0.67f, 18f, 18f, paint)
-        paint.color = Color.CYAN
-        paint.textSize = 36f
-        paint.typeface = Typeface.DEFAULT_BOLD
-        paint.textAlign = Paint.Align.CENTER
-        canvas.drawText("N", cx, h * 0.625f, paint)
-
-        // Head side headphones
-        paint.color = Color.rgb(35, 55, 80)
-        canvas.drawRoundRect(cx - headW / 2f - 19f, headY + 28f, cx - headW / 2f + 18f, headY + headH - 25f, 18f, 18f, paint)
-        canvas.drawRoundRect(cx + headW / 2f - 18f, headY + 28f, cx + headW / 2f + 19f, headY + headH - 25f, 18f, 18f, paint)
-        paint.color = Color.CYAN
-        canvas.drawRoundRect(cx - headW / 2f - 12f, headY + 55f, cx - headW / 2f + 7f, headY + headH - 50f, 8f, 8f, paint)
-        canvas.drawRoundRect(cx + headW / 2f - 7f, headY + 55f, cx + headW / 2f + 12f, headY + headH - 50f, 8f, 8f, paint)
-
-        // Head shell and glossy face
-        paint.color = Color.rgb(190, 210, 230)
-        canvas.drawRoundRect(cx - headW / 2f, headY, cx + headW / 2f, headY + headH, 52f, 52f, paint)
-        paint.color = Color.rgb(3, 8, 20)
-        canvas.drawRoundRect(cx - headW / 2f + 13f, headY + 13f, cx + headW / 2f - 13f, headY + headH - 13f, 43f, 43f, paint)
+        // Glossy dark face glass
+        p.shader = LinearGradient(-75f, -135f, 75f, 35f,
+            intArrayOf(Color.rgb(10, 16, 37), Color.rgb(5, 8, 23), Color.rgb(17, 18, 49)),
+            null, Shader.TileMode.CLAMP)
+        canvas.drawRoundRect(RectF(-83f, -139f, 83f, 28f), 40f, 40f, p)
+        p.shader = null
+        p.color = 0x33FFFFFF
+        p.strokeWidth = 2f
+        p.style = Paint.Style.STROKE
+        canvas.drawArc(RectF(-68f, -130f, 55f, -65f), 195f, 105f, false, p)
+        p.style = Paint.Style.FILL
 
         // Eyes
-        val blink = (t % 4.2f) in 3.85f..4.02f
-        paint.color = Color.rgb(0, 220, 255)
-        if (mode == Mode.SLEEP || blink) {
-            paint.strokeWidth = 7f
-            paint.style = Paint.Style.STROKE
-            canvas.drawLine(cx - 65f, headY + 105f, cx - 20f, headY + 105f, paint)
-            canvas.drawLine(cx + 20f, headY + 105f, cx + 65f, headY + 105f, paint)
-            paint.style = Paint.Style.FILL
-        } else {
-            val eyeHeight = if (mode == Mode.HAPPY || mode == Mode.DANCE) 45f else 57f
-            canvas.drawOval(cx - 76f, headY + 67f, cx - 20f, headY + 67f + eyeHeight, paint)
-            canvas.drawOval(cx + 20f, headY + 67f, cx + 76f, headY + 67f + eyeHeight, paint)
+        val sleeping = mode == Mode.SLEEP
+        val blink = System.currentTimeMillis() % 4300L < 150L
+        val eyeH = if (sleeping || blink) 3f else 25f + if (mode == Mode.HAPPY) 5f else 0f
+        val eyeY = -57f
+        glow.color = 0xAA31CFFF
+        if (!sleeping && !blink) {
+            canvas.drawOval(RectF(-58f, eyeY - eyeH - 8f, -8f, eyeY + eyeH + 8f), glow)
+            canvas.drawOval(RectF(8f, eyeY - eyeH - 8f, 58f, eyeY + eyeH + 8f), glow)
         }
+        p.shader = LinearGradient(0f, eyeY - 25f, 0f, eyeY + 25f,
+            intArrayOf(Color.rgb(168, 251, 255), Color.rgb(43, 184, 255), Color.rgb(91, 99, 255)),
+            null, Shader.TileMode.CLAMP)
+        if (sleeping || blink) {
+            p.shader = null
+            p.color = Color.rgb(79, 204, 255)
+            p.strokeWidth = 4f
+            p.style = Paint.Style.STROKE
+            canvas.drawArc(RectF(-54f, eyeY - 3f, -10f, eyeY + 10f), 0f, 180f, false, p)
+            canvas.drawArc(RectF(10f, eyeY - 3f, 54f, eyeY + 10f), 0f, 180f, false, p)
+            p.style = Paint.Style.FILL
+        } else {
+            canvas.drawRoundRect(RectF(-51f, eyeY - eyeH, -14f, eyeY + eyeH), 18f, 18f, p)
+            canvas.drawRoundRect(RectF(14f, eyeY - eyeH, 51f, eyeY + eyeH), 18f, 18f, p)
+            p.shader = null
+            p.color = Color.WHITE
+            canvas.drawCircle(-35f, eyeY - 9f, 5f, p)
+            canvas.drawCircle(30f, eyeY - 9f, 5f, p)
+        }
+        p.shader = null
 
-        // Mouth
-        paint.color = Color.CYAN
+        // Mouth expression
+        p.color = Color.rgb(69, 211, 255)
+        p.strokeWidth = 3f
+        p.style = Paint.Style.STROKE
+        val mouth = Path()
+        if (mode == Mode.HAPPY || mode == Mode.HELLO) {
+            mouth.moveTo(-17f, -20f); mouth.quadTo(0f, -5f, 17f, -20f)
+        } else if (mode == Mode.SLEEP) {
+            mouth.moveTo(-7f, -18f); mouth.lineTo(7f, -18f)
+        } else {
+            mouth.moveTo(-11f, -18f); mouth.quadTo(0f, -14f, 11f, -18f)
+        }
+        canvas.drawPath(mouth, p)
+        p.style = Paint.Style.FILL
+
+        // Tiny face highlights
+        p.color = 0x44FFFFFF
+        canvas.drawCircle(-65f, -112f, 4f, p)
+        canvas.drawCircle(62f, -96f, 2f, p)
+
         if (mode == Mode.SLEEP) {
-            paint.textSize = 30f
-            canvas.drawText("z z z", cx, headY + headH - 28f, paint)
-        } else {
-            canvas.drawRoundRect(cx - 19f, headY + headH - 53f, cx + 19f, headY + headH - 43f, 8f, 8f, paint)
+            p.color = Color.rgb(176, 167, 255)
+            p.textSize = 22f
+            p.typeface = Typeface.DEFAULT_BOLD
+            canvas.drawText("Z", 62f, -112f - sin(t * 2f) * 5f, p)
+            canvas.drawText("z", 80f, -137f - sin(t * 2f) * 5f, p)
         }
-
-        // Wave hand for hello
-        if (mode == Mode.HELLO) {
-            paint.color = Color.rgb(205, 220, 235)
-            canvas.drawCircle(cx + 125f, h * 0.48f + sin(t * 8f) * 12f, 23f, paint)
-        }
-
         canvas.restore()
-
-        // Floating status label
-        paint.color = Color.WHITE
-        paint.textSize = 17f
-        paint.textAlign = Paint.Align.CENTER
-        paint.typeface = Typeface.DEFAULT
-        val label = when (mode) {
-            Mode.DANCE -> "NOVA está bailando"
-            Mode.WALK -> "NOVA está caminando"
-            Mode.SLEEP -> "NOVA está descansando"
-            Mode.HAPPY -> "NOVA está feliz"
-            Mode.HELLO -> "¡Hola!"
-            else -> "Toca a NOVA para interactuar"
-        }
-        canvas.drawText(label, cx, h - 8f, paint)
-
-        postInvalidateDelayed(45)
+        postInvalidateDelayed(32)
     }
 
     override fun onTouchEvent(event: MotionEvent): Boolean {
         if (event.action == MotionEvent.ACTION_UP) {
-            val now = System.currentTimeMillis()
-            if (now - lastTap > 500) {
-                lastTap = now
-                setMode(Mode.HAPPY)
-                onAction("tap")
-            }
+            setMode(Mode.HAPPY)
             performClick()
             return true
         }
@@ -301,4 +418,3 @@ private class NovaRobotView(
         return true
     }
 }
-
