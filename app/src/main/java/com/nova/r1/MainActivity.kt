@@ -253,7 +253,7 @@ class NovaRobotView(context: android.content.Context) : View(context) {
         p.shader = LinearGradient(-5f, -180f, 8f, -145f, Color.rgb(128, 111, 255), Color.rgb(55, 208, 255), Shader.TileMode.CLAMP)
         canvas.drawRoundRect(RectF(-4f, -178f, 4f, -148f), 4f, 4f, p)
         p.shader = null
-        glow.color = 0x885F9CFF
+        glow.color = 0x885F9CFF.toInt()
         canvas.drawCircle(0f, -182f, 12f, glow)
         p.color = Color.rgb(113, 223, 255)
         canvas.drawCircle(0f, -182f, 5f, p)
@@ -283,7 +283,7 @@ class NovaRobotView(context: android.content.Context) : View(context) {
         canvas.drawRoundRect(RectF(-37f, 60f, 37f, 126f), 17f, 17f, p)
         p.color = Color.rgb(90, 226, 255)
         canvas.drawCircle(0f, 91f, 8f, p)
-        p.color = 0x885AE2FF
+        p.color = 0x885AE2FF.toInt()
         canvas.drawCircle(0f, 91f, 15f, p)
         p.color = Color.rgb(218, 226, 255)
         canvas.drawRoundRect(RectF(-22f, 143f, 22f, 149f), 3f, 3f, p)
@@ -347,7 +347,7 @@ class NovaRobotView(context: android.content.Context) : View(context) {
         val blink = System.currentTimeMillis() % 4300L < 150L
         val eyeH = if (sleeping || blink) 3f else 25f + if (mode == Mode.HAPPY) 5f else 0f
         val eyeY = -57f
-        glow.color = 0xAA31CFFF
+        glow.color = 0xAA31CFFF.toInt()
         if (!sleeping && !blink) {
             canvas.drawOval(RectF(-58f, eyeY - eyeH - 8f, -8f, eyeY + eyeH + 8f), glow)
             canvas.drawOval(RectF(8f, eyeY - eyeH - 8f, 58f, eyeY + eyeH + 8f), glow)
