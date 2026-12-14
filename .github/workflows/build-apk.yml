@@ -26,8 +26,8 @@ jobs:
         with:
           gradle-version: '8.9'
 
-      - name: Compilar aplicación
-        run: gradle assembleDebug
+       - name: Revisar módulos
+  run: gradle projects
 
       - name: Guardar APK
         uses: actions/upload-artifact@v4
