@@ -244,10 +244,14 @@ class NovaRobotView(context: android.content.Context) : View(context) {
         val bob = when (mode) {
             Mode.SLEEP -> sin(t * 1.2f) * 2f
             Mode.DANCE -> sin(t * 8f) * 12f
-            Mode.WALK -> sin(t * 9f) * 7f
-            else -> sin(t * 2.2f) * 3f
+            Mode.WALK -> sin(t * 9f) * 11f
+            Mode.HELLO -> sin(t * 5f) * 5f
+            else -> sin(t * 2.2f) * 4f
         }
-        canvas.translate(0f, bob)
+        val travel = if (mode == Mode.WALK) sin(t * 1.8f) * 34f else 0f
+        val danceTilt = if (mode == Mode.DANCE) sin(t * 4.5f) * 8f else 0f
+        canvas.translate(travel, bob)
+        canvas.rotate(danceTilt)
 
         // Antenna
         p.shader = LinearGradient(-5f, -180f, 8f, -145f, Color.rgb(128, 111, 255), Color.rgb(55, 208, 255), Shader.TileMode.CLAMP)
@@ -289,8 +293,12 @@ class NovaRobotView(context: android.content.Context) : View(context) {
         canvas.drawRoundRect(RectF(-22f, 143f, 22f, 149f), 3f, 3f, p)
 
         // Arms, moving during dance and hello
-        val armSwing = if (mode == Mode.DANCE || mode == Mode.WALK) sin(t * 8f) * 22f else 0f
-        val helloLift = if (mode == Mode.HELLO) -35f else 0f
+        val armSwing = when (mode) {
+            Mode.DANCE -> sin(t * 8f) * 38f
+            Mode.WALK -> sin(t * 9f) * 30f
+            else -> 0f
+        }
+        val helloLift = 0f
         p.shader = LinearGradient(-90f, 0f, 90f, 120f,
             intArrayOf(Color.rgb(242, 246, 255), Color.rgb(111, 124, 164)), null, Shader.TileMode.CLAMP)
         canvas.save()
@@ -299,14 +307,18 @@ class NovaRobotView(context: android.content.Context) : View(context) {
         canvas.drawCircle(-75f, 119f, 17f, p)
         canvas.restore()
         canvas.save()
-        canvas.rotate(armSwing - helloLift, 62f, 48f)
+        canvas.rotate(armSwing, 62f, 48f)
         canvas.drawRoundRect(RectF(59f, 36f, 91f, 118f), 16f, 16f, p)
         canvas.drawCircle(75f, 119f, 17f, p)
         canvas.restore()
         p.shader = null
 
         // Legs
-        val step = if (mode == Mode.WALK || mode == Mode.DANCE) sin(t * 9f) * 13f else 0f
+        val step = when (mode) {
+            Mode.WALK -> sin(t * 9f) * 28f
+            Mode.DANCE -> sin(t * 10f) * 24f
+            else -> 0f
+        }
         p.shader = LinearGradient(-40f, 145f, 40f, 215f,
             intArrayOf(Color.rgb(222, 229, 247), Color.rgb(87, 99, 139)), null, Shader.TileMode.CLAMP)
         canvas.save()
@@ -392,6 +404,21 @@ class NovaRobotView(context: android.content.Context) : View(context) {
         p.color = 0x44FFFFFF
         canvas.drawCircle(-65f, -112f, 4f, p)
         canvas.drawCircle(62f, -96f, 2f, p)
+
+        // Raised waving arm, drawn in front so it remains visible.
+        if (mode == Mode.HELLO) {
+            val wave = sin(t * 11f) * 24f
+            canvas.save()
+            canvas.rotate(wave, 94f, -44f)
+            p.shader = LinearGradient(88f, -105f, 119f, -28f,
+                intArrayOf(Color.rgb(250, 252, 255), Color.rgb(111, 124, 164)),
+                null, Shader.TileMode.CLAMP)
+            canvas.drawRoundRect(RectF(88f, -105f, 116f, -39f), 13f, 13f, p)
+            canvas.drawCircle(102f, -111f, 15f, p)
+            canvas.drawCircle(102f, -126f, 7f, p)
+            canvas.restore()
+            p.shader = null
+        }
 
         if (mode == Mode.SLEEP) {
             p.color = Color.rgb(176, 167, 255)
